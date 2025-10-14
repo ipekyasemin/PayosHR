@@ -7,87 +7,57 @@
 import SwiftUI
 
 struct LoginView: View {
-    @StateObject private var viewModel = LoginViewModel()
-    
+    @StateObject private var viewModel = LoginViewModel()/*ViewModel’i burada oluşturuyoruz ve StateObject ile bağlıyoruz.
+    SwiftUI, vm içindeki @Published değişkenlerde bir değişiklik olursa otomatik olarak UI’ı günceller.
+    Yani kullanıcı login yaptığında token veya hata mesajı UI’da hemen görünür*/
+
     var body: some View {
-        ZStack {
-            // Arka plan uygulamadaki gri renk
-            Color.gray.opacity(0.3)
-                .ignoresSafeArea()
-            
-            VStack(spacing: 30) {
-                
-                // Başlık
-                Text("PayosHR")
-                   .font(.system(size: 40, weight: .bold))
-                        .overlay(
-                        LinearGradient(
-                 gradient: Gradient(colors: [.blue, .purple]),startPoint: .leading,endPoint: .trailing)).mask(
-                                   Text("PayosHR")
-                                .font(.system(size: 40, weight: .bold))
-                                    )
-                                    .padding(.top, 60)
-                // Input alanları
-                VStack(spacing: 20) {
-                    
-                    HStack {
-                        Image(systemName: "envelope.fill")
-                            .foregroundColor(.gray)
-                        TextField("E-mail adresinizi girin", text: $viewModel.email)
-                            .autocapitalization(.none)
-                            .keyboardType(.emailAddress)
-                    }
-                    .padding()
-                    .background(Color.white)
-                    .cornerRadius(12)
-                    
-                    
-                    HStack {
-                        Image(systemName: "lock.fill")
-                            .foregroundColor(.gray)
-                        SecureField("Şifrenizi girin", text: $viewModel.password)
-                    }
-                    .padding()
-                    .background(Color.white)
-                    .cornerRadius(12)
-                    
-                }
-                .padding(.horizontal)
-                
-                // Hata mesajı
-                if let error = viewModel.errorMessage {
-                    Text(error)
-                        .foregroundColor(.red)
-                        .font(.footnote)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal)
-                }
-                
-                // Giriş butonu
-                Button(action: {
-                    viewModel.login()
-                }) {
-                    Text("Giriş Yap")
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color.blue)
-                        .cornerRadius(12)
-                        .shadow(radius: 3)
-                }
-                .padding(.horizontal)
-                .fullScreenCover(isPresented: $viewModel.isLoggedIn) {
-                            ContentView() // Tabbar burada geliyor
-                        }
-                Spacer()
+        VStack(spacing: 16) {
+            TextField("Tenant (örn: Terzi)", text: $viewModel.tenant)
+                .textInputAutocapitalization(.none)
+                .autocorrectionDisabled(true)
+                .textFieldStyle(.roundedBorder)
+
+            TextField("Kullanıcı / E-posta", text: $viewModel.username)
+                .textInputAutocapitalization(.none)
+                .autocorrectionDisabled(true)
+                .textFieldStyle(.roundedBorder)
+
+            SecureField("Şifre", text: $viewModel.password)
+                .textFieldStyle(.roundedBorder)
+
+            Button("Giriş Yap") { Task { await viewModel.login() } }
+                .buttonStyle(.borderedProminent)/*Task { await ... } kullandık çünkü login() fonksiyonu async (ağ isteği yapıyor, beklememiz gerekiyor).
+                    Yani kullanıcı “Giriş Yap”a tıkladığında, sunucuya token isteği atılıyor.*/
+                .disabled(viewModel.tenant.isEmpty || viewModel.username.isEmpty || viewModel.password.isEmpty)
+
+            if let token = viewModel.token, !token.isEmpty {
+                Text("✅ Token alındı ve Keychain’e yazıldı.")
+                    .font(.footnote).foregroundStyle(.green)//Eğer viewModel.token doluysa (yani login başarılı ve token geldi) ekranda yeşil bir onay mesajı gösteriyor.
+               // Kullanıcıya token’ın başarılı bir şekilde alındığını ve Keychain’e kaydedildiğini bildiriyor.
+            }
+
+            if let err = viewModel.errorMessage {
+                Text(err).foregroundColor(.red).font(.caption)
             }
         }
-        .fullScreenCover(isPresented: $viewModel.isLoggedIn) {
+        .padding()
+        .onAppear { viewModel.loadSavedToken() }
+        .navigationTitle("PayosHR Giriş")
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Kapat") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                                    to: nil, from: nil, for: nil)
+                }
+            }
+        }
+        .fullScreenCover(isPresented: $viewModel.isLoggedIn) {//viewModel.isLoggedIn değişkeni true olunca HomeView ekrana açılır.
+
             HomeView()
         }
     }
 }
 
-#Preview {
-    LoginView()
-}
+#Preview { LoginView() }
